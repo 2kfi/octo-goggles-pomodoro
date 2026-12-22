@@ -143,6 +143,31 @@ func TestJoinCollapsesDuplicateMembershipsForSameProfile(t *testing.T) {
 	}
 }
 
+func TestSendingChatDoesNotCreateAnotherRoomMember(t *testing.T) {
+	application, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Handler())
+	defer server.Close()
+
+	created := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms", map[string]any{})
+	pin := created["pin"].(string)
+	joined := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", map[string]any{"uid": "chat-profile", "name": "Chat User"})
+	memberID := joined["member_id"].(string)
+
+	snapshot := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/chat", map[string]any{"member_id": memberID, "text": "Hello study room"})
+	members := snapshot["members"].([]any)
+	if len(members) != 1 {
+		t.Fatalf("chat created extra room members: got %d, want 1", len(members))
+	}
+	chat := snapshot["chat"].([]any)
+	if len(chat) != 1 {
+		t.Fatalf("chat message count = %d, want 1", len(chat))
+	}
+}
+
 func TestHomeAndAssetsServeCurrentLightFrontend(t *testing.T) {
 	application, err := New(t.TempDir())
 	if err != nil {

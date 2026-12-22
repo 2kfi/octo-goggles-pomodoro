@@ -80,6 +80,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/rooms/{pin}/chat", s.handleChat)
 	mux.HandleFunc("POST /api/rooms/{pin}/timer", s.handleTimer)
 	mux.HandleFunc("POST /api/rooms/{pin}/members/{memberID}/heartbeat", s.handleHeartbeat)
+	mux.HandleFunc("POST /api/rooms/{pin}/members/{memberID}/leave", s.handleLeaveRoom)
 	mux.HandleFunc("POST /api/rooms/{pin}/members/{memberID}/task", s.handleTask)
 	mux.HandleFunc("POST /api/rooms/{pin}/members/{memberID}/name", s.handleName)
 	mux.HandleFunc("GET /api/me/{uid}", s.handleStats)

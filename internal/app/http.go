@@ -83,12 +83,6 @@ func (s *Server) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	if request.Name == "" {
 		request.Name = "Guest"
 	}
-	memberID, err := randomHex(12)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not create room membership"})
-		return
-	}
-
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	room := s.roomLocked(pathValue(r, "pin"))
@@ -98,8 +92,29 @@ func (s *Server) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	profile := s.userLocked(request.UID)
 	profile.Name = request.Name
-	member := &Member{ID: memberID, UID: request.UID, Name: request.Name, LastSeen: time.Now()}
-	room.Members[memberID] = member
+	now := time.Now()
+
+	// Reuse the existing membership for this browser profile. A page refresh,
+	// EventSource reconnect, or repeated join request must not create another
+	// visible "Guest" in the room.
+	var memberID string
+	for id, existing := range room.Members {
+		if existing.UID == request.UID {
+			memberID = id
+			existing.Name = request.Name
+			existing.LastSeen = now
+			break
+		}
+	}
+	if memberID == "" {
+		var err error
+		memberID, err = randomHex(12)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not create room membership"})
+			return
+		}
+		room.Members[memberID] = &Member{ID: memberID, UID: request.UID, Name: request.Name, LastSeen: now}
+	}
 	if room.Host == "" {
 		room.Host = memberID
 	}
@@ -209,6 +224,35 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	s.withMember(w, r, func(room *Room, _ *Member) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+}
+
+func (s *Server) handleLeaveRoom(w http.ResponseWriter, r *http.Request) {
+	pin := pathValue(r, "pin")
+	memberID := pathValue(r, "memberID")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	room := s.roomLocked(pin)
+	if room == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "room not found"})
+		return
+	}
+	if room.Members[memberID] == nil {
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return
+	}
+	delete(room.Members, memberID)
+	if room.Host == memberID {
+		room.Host = ""
+		for id := range room.Members {
+			room.Host = id
+			break
+		}
+	}
+	if len(room.Members) == 0 {
+		room.EmptySince = time.Now()
+	}
+	s.publishLocked(room)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 type textRequest struct {

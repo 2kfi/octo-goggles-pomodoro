@@ -127,3 +127,4 @@ func (s *Server) statsLocked(uid string) map[string]any {
 
 func ensureDataDir(path string) error {
 	return os.MkdirAll(filepath.Clean(path), 0o750)
+}

@@ -486,7 +486,9 @@
       return request('/api/rooms/' + state.roomPin + '/timer', {
         method: 'POST',
         body: JSON.stringify(Object.assign({ member_id: state.memberId, action: action }, extras))
-      }).then(updateSnapshot);
+      }).then((snapshot) => updateSnapshot(snapshot, {
+        manual: ['skip', 'mode', 'reset', 'config'].includes(action)
+      }));
     }
     const now = Date.now();
     if (action === 'start' && !state.localRunning) {

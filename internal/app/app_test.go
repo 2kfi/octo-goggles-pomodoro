@@ -3,8 +3,10 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -108,6 +110,96 @@ func TestRoomCreationJoinAndHostAuthorization(t *testing.T) {
 	defer health.Body.Close()
 	if health.StatusCode != http.StatusOK {
 		t.Fatalf("health status = %d, want 200", health.StatusCode)
+	}
+}
+
+func TestJoinCollapsesDuplicateMembershipsForSameProfile(t *testing.T) {
+	application, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Handler())
+	defer server.Close()
+
+	created := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms", map[string]any{})
+	pin := created["pin"].(string)
+	application.mu.Lock()
+	room := application.rooms[pin]
+	room.Members["old-tab-one"] = &Member{ID: "old-tab-one", UID: "same-profile", Name: "Guest", LastSeen: time.Now()}
+	room.Members["old-tab-two"] = &Member{ID: "old-tab-two", UID: "same-profile", Name: "Guest", LastSeen: time.Now()}
+	room.Host = "old-tab-two"
+	application.mu.Unlock()
+
+	joined := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", map[string]any{"uid": "same-profile", "name": "Arkan"})
+	memberID := joined["member_id"].(string)
+	state := joined["state"].(map[string]any)
+	members := state["members"].([]any)
+	if len(members) != 1 {
+		t.Fatalf("room has %d members after cleanup, want 1", len(members))
+	}
+	if state["host"] != memberID {
+		t.Fatalf("host = %v, want surviving member %v", state["host"], memberID)
+	}
+}
+
+func TestHomeAndAssetsServeCurrentLightFrontend(t *testing.T) {
+	application, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Handler())
+	defer server.Close()
+
+	home, err := server.Client().Get(server.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer home.Body.Close()
+	if home.StatusCode != http.StatusOK {
+		t.Fatalf("home status = %d, want 200", home.StatusCode)
+	}
+	if got := home.Header.Get("Content-Encoding"); got != "" {
+		t.Fatalf("home unexpectedly returned precompressed content without negotiation: %q", got)
+	}
+	homeBody, err := io.ReadAll(home.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(homeBody), "Octo-Goggles — Focus, together.") ||
+		!strings.Contains(string(homeBody), "/assets/app.js") {
+		t.Fatal("home did not serve the current frontend shell")
+	}
+
+	styles, err := server.Client().Get(server.URL + "/assets/styles.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer styles.Body.Close()
+	stylesBody, err := io.ReadAll(styles.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(stylesBody)
+	if !strings.Contains(css, "color-scheme: light") {
+		t.Fatal("current light-only stylesheet was not served")
+	}
+	if strings.Contains(css, "prefers-color-scheme: dark") {
+		t.Fatal("stylesheet must not enable a dark system theme")
+	}
+
+	script, err := server.Client().Get(server.URL + "/assets/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer script.Body.Close()
+	scriptBody, err := io.ReadAll(script.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(scriptBody), "make it yours") && !strings.Contains(string(scriptBody), "octo.settings.v2") {
+		t.Fatal("current application JavaScript was not served")
 	}
 }
 

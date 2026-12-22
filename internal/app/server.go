@@ -94,12 +94,13 @@ func (s *Server) assetHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		data, err := webFiles.ReadFile("web/" + name + ".gz")
-		if err == nil {
-			w.Header().Set("Content-Encoding", "gzip")
-			w.Header().Set("Vary", "Accept-Encoding")
-		} else {
-			data, err = webFiles.ReadFile("web/" + name)
+		w.Header().Add("Vary", "Accept-Encoding")
+		data, err := webFiles.ReadFile("web/" + name)
+		if err != nil && acceptsGzip(r.Header.Get("Accept-Encoding")) {
+			data, err = webFiles.ReadFile("web/" + name + ".gz")
+			if err == nil {
+				w.Header().Set("Content-Encoding", "gzip")
+			}
 		}
 		if err != nil {
 			http.NotFound(w, r)
@@ -113,17 +114,38 @@ func (s *Server) assetHandler() http.Handler {
 	})
 }
 
-func (s *Server) handleHome(w http.ResponseWriter, _ *http.Request) {
-	data, err := webFiles.ReadFile("web/index.html.gz")
+func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
+	w.Header().Add("Vary", "Accept-Encoding")
+	data, err := webFiles.ReadFile("web/index.html")
+	if err != nil && acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		data, err = webFiles.ReadFile("web/index.html.gz")
+		if err == nil {
+			w.Header().Set("Content-Encoding", "gzip")
+		}
+	}
 	if err != nil {
 		http.Error(w, "application shell unavailable", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Encoding", "gzip")
-	w.Header().Set("Vary", "Accept-Encoding")
 	w.Header().Set("Cache-Control", "no-cache")
 	_, _ = w.Write(data)
+}
+
+func acceptsGzip(header string) bool {
+	for _, value := range strings.Split(header, ",") {
+		parts := strings.Split(strings.TrimSpace(value), ";")
+		if !strings.EqualFold(strings.TrimSpace(parts[0]), "gzip") {
+			continue
+		}
+		for _, parameter := range parts[1:] {
+			if strings.EqualFold(strings.TrimSpace(parameter), "q=0") {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {

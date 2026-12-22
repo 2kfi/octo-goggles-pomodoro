@@ -98,13 +98,21 @@ func (s *Server) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 	// EventSource reconnect, or repeated join request must not create another
 	// visible "Guest" in the room.
 	var memberID string
+	removedHost := false
 	for id, existing := range room.Members {
-		if existing.UID == request.UID {
+		if existing.UID != request.UID {
+			continue
+		}
+		if memberID == "" {
 			memberID = id
 			existing.Name = request.Name
 			existing.LastSeen = now
-			break
+			continue
 		}
+		if room.Host == id {
+			removedHost = true
+		}
+		delete(room.Members, id)
 	}
 	if memberID == "" {
 		var err error
@@ -114,6 +122,9 @@ func (s *Server) handleJoinRoom(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		room.Members[memberID] = &Member{ID: memberID, UID: request.UID, Name: request.Name, LastSeen: now}
+	}
+	if removedHost {
+		room.Host = memberID
 	}
 	if room.Host == "" {
 		room.Host = memberID

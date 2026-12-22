@@ -28,4 +28,4 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Build
-        run: go build -trimpath ./cmd/octo-googles
+        run: go build -trimpath ./cmd/octo-goggles

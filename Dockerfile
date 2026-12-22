@@ -6,9 +6,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/octo-go
 
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
-COPY --from=build /out/octo-goggles /app/octo-googles
+COPY --from=build /out/octo-goggles /app/octo-goggles
 ENV PORT=8080
 ENV DATA_DIR=/data
 EXPOSE 8080
 VOLUME ["/data"]
-ENTRYPOINT ["/app/octo-googles"]
+ENTRYPOINT ["/app/octo-goggles"]

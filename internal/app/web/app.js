@@ -51,12 +51,13 @@
       ? crypto.randomUUID()
       : 'octo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 11);
   }
-  const profile = read(KEYS.profile, { uid: makeId(), name: 'Guest' });
+  const legacyProfile = read('octo.profile.v1', null);
+  const profile = read(KEYS.profile, legacyProfile || { uid: makeId(), name: 'Guest' });
   if (!profile.uid) profile.uid = makeId();
   if (!profile.name) profile.name = 'Guest';
   write(KEYS.profile, profile);
 
-  const savedSettings = read(KEYS.settings, {});
+  const savedSettings = read(KEYS.settings, read('octo.settings.v1', {}));
   const settings = Object.assign({}, DEFAULTS, savedSettings);
   const state = {
     config: {
@@ -359,7 +360,7 @@
   function showRoomError(error) {
     if (error && error.status === 401) {
       const pin = state.roomPin;
-      if (pin) joinRoom(pin).then(() => toast('Room connection restored.')).catch((next) => toast(next.message));
+      if (pin) joinRoom(pin, true).then(() => toast('Room connection restored.')).catch((next) => toast(next.message));
     } else {
       toast(error && error.message ? error.message : 'Room update failed.');
     }
@@ -377,10 +378,10 @@
     renderRoom();
     renderTimer();
   }
-  async function joinRoom(pin) {
+  async function joinRoom(pin, force) {
     const code = String(pin || '').replace(/\D/g, '').slice(0, 6);
     if (!/^\d{6}$/.test(code)) throw new Error('Enter the six-digit room code.');
-    if (state.roomPin === code && state.memberId && state.room) {
+    if (!force && state.roomPin === code && state.memberId && state.room) {
       toast('You are already in this room.');
       return;
     }
@@ -599,9 +600,15 @@
   function openSettings() {
     const form = $('#settings-form');
     const config = currentConfig();
-    ['pomodoro', 'short', 'long', 'every'].forEach((key) => { form.elements[key].value = config[key]; });
+    const canControlTimer = !state.room || state.room.host === state.memberId;
+    ['pomodoro', 'short', 'long', 'every'].forEach((key) => {
+      form.elements[key].value = config[key];
+      form.elements[key].disabled = !canControlTimer;
+    });
     form.elements.auto_break.checked = Boolean(config.auto_break);
     form.elements.auto_focus.checked = Boolean(config.auto_focus);
+    form.elements.auto_break.disabled = !canControlTimer;
+    form.elements.auto_focus.disabled = !canControlTimer;
     form.elements.face.value = settings.face || 'dial';
     form.elements.scene.value = settings.scene || 'none';
     form.elements.sound.checked = Boolean(settings.sound);
@@ -691,14 +698,20 @@
   }
   function resetSettings() {
     Object.assign(settings, DEFAULTS);
-    state.config = {
+    const form = $('#settings-form');
+    const config = state.room ? currentConfig() : {
       pomodoro: DEFAULTS.pomodoro, short: DEFAULTS.short, long: DEFAULTS.long,
       every: DEFAULTS.every, auto_break: DEFAULTS.auto_break, auto_focus: DEFAULTS.auto_focus
     };
-    write(KEYS.settings, settings);
-    $('#settings-form').reset();
-    openSettings();
-    toast('Defaults restored. Save to apply.');
+    ['pomodoro', 'short', 'long', 'every'].forEach((key) => { form.elements[key].value = config[key]; });
+    form.elements.auto_break.checked = Boolean(config.auto_break);
+    form.elements.auto_focus.checked = Boolean(config.auto_focus);
+    form.elements.face.value = DEFAULTS.face;
+    form.elements.scene.value = DEFAULTS.scene;
+    form.elements.sound.checked = DEFAULTS.sound;
+    form.elements.notifications.checked = DEFAULTS.notifications;
+    form.elements.sound_style.value = DEFAULTS.sound_style;
+    toast('Defaults restored in this form. Save to apply.');
   }
   function setName(name) {
     const value = String(name || '').trim().slice(0, 20);

@@ -78,10 +78,10 @@
     eventSource: null,
     heartbeat: null,
     serverOffset: 0,
-    tasks: read(KEYS.tasks, []),
-    activeTask: read(KEYS.activeTask, ''),
+    tasks: read(KEYS.tasks, read('octo.tasks.v1', [])),
+    activeTask: read(KEYS.activeTask, read('octo.active-task.v1', '')),
     stats: null,
-    localStats: read(KEYS.localStats, { day: localDay(), minutes: 0, sessions: 0, week: {} }),
+    localStats: read(KEYS.localStats, read('octo.local-stats.v1', { day: localDay(), minutes: 0, sessions: 0, week: {} })),
     timerInterval: null,
     toastTimer: null,
     lastMode: 'pomodoro'
@@ -729,7 +729,8 @@
   function resetSettings() {
     Object.assign(settings, DEFAULTS);
     const form = $('#settings-form');
-    const config = state.room ? currentConfig() : {
+    const canControlTimer = !state.room || state.room.host === state.memberId;
+    const config = state.room && !canControlTimer ? currentConfig() : {
       pomodoro: DEFAULTS.pomodoro, short: DEFAULTS.short, long: DEFAULTS.long,
       every: DEFAULTS.every, auto_break: DEFAULTS.auto_break, auto_focus: DEFAULTS.auto_focus
     };
@@ -847,7 +848,8 @@
     renderProfile();
     if (!Array.isArray(state.tasks)) state.tasks = [];
     state.tasks = state.tasks.filter((task) => task && typeof task.text === 'string').map((task) => ({
-      id: String(task.id || makeId()), text: task.text.slice(0, 100), done: Boolean(task.done)
+      id: String(task.id || makeId()), text: task.text.slice(0, 100),
+      done: Boolean(task.done || task.completed), completedRounds: Number(task.completedRounds || 0)
     }));
     if (!state.activeTask || !state.tasks.some((task) => task.id === state.activeTask && !task.done)) {
       state.activeTask = (state.tasks.find((task) => !task.done) || {}).id || '';

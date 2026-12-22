@@ -87,6 +87,11 @@
     lastMode: 'pomodoro'
   };
 
+  if (!state.localStats || typeof state.localStats !== 'object') {
+    state.localStats = { day: localDay(), minutes: 0, sessions: 0, week: {} };
+  }
+  if (!state.localStats.week || typeof state.localStats.week !== 'object') state.localStats.week = {};
+
   function localDay(date) {
     const value = date || new Date();
     const parts = new Intl.DateTimeFormat('en-CA', {

@@ -55,7 +55,7 @@ No remote fonts, icon kits, CSS frameworks, analytics, or external image request
 ## Features
 
 - Focus, short-break, and long-break timer with configurable durations and automatic transitions.
-- Personal task planner with project tags (`#project`), focus-round estimates (`x2`), active-task sharing, and a separate completed-task list.
+- Personal task planner with project tags (`#project`), focus-round estimates (`x2`), active-task sharing, a separate completed-task list, and optional automatic completion when an estimate is reached.
 - Eight timer faces: Dial, Flip clock, Minimal, Kitchen timer, Digital, Hourglass, Rings, and Nixie.
 - Timer settings for focus, short and long breaks, long-break interval, and optional automatic focus/break starts.
 - Ambient scenes, a strictly light-only palette, sound styles, optional desktop notifications, quotes, and break ideas.

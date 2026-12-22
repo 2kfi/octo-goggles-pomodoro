@@ -50,21 +50,25 @@ Extract the artifact, then run `octo-goggles` (or `octo-goggles.exe` on Windows)
 - Responsive three-column workspace that becomes a stacked mobile layout.
 - Small details that stay out of the way: quiet borders, soft surfaces, compact controls, and reduced-motion support.
 
-No remote fonts, icon kits, CSS frameworks, analytics, or external image requests are used. The interface and SVG artwork are served from the Go binary.
+No remote fonts, icon kits, CSS frameworks, analytics, or external image requests are used. The interface and SVG artwork are served from the Go binary. The light palette is intentional; there is no dark or automatic-dark theme. The original timer, task, room, stats, notification, sound, quote, and clock-face controls are available again in the redesigned interface.
 
 ## Features
 
 - Focus, short-break, and long-break timer with configurable durations and automatic transitions.
-- Personal task list stored in browser storage; a selected task is shared with the study room.
-- Create a six-digit room or join one with an invite code/link.
-- Shared timer controls for the room host, with host handoff when a member times out.
+- Personal task planner with project tags (`#project`), focus-round estimates (`x2`), active-task sharing, and a separate completed-task list.
+- Eight timer faces: Dial, Flip clock, Minimal, Kitchen timer, Digital, Hourglass, Rings, and Nixie.
+- Timer settings for focus, short and long breaks, long-break interval, and optional automatic focus/break starts.
+- Ambient scenes, a strictly light-only palette, sound styles, optional desktop notifications, quotes, and break ideas.
+- Create a six-digit room or join one with an invite code/link; the same browser profile reuses its room membership across reconnects.
+- Shared timer controls for the room host, with host handoff when a member leaves or times out.
 - Live room presence and chat, plus a five-second per-member chat cooldown.
-- Personal focus streaks, longest streak, daily minutes, and session counts. A focus period is credited to the people present when it starts.
-- Keyboard shortcuts: `Space` to start/pause, `R` to reset, and `N` to skip. Shortcuts are disabled while typing in a form.
+- Personal focus streaks, longest streak, daily and weekly totals, and a 28-day activity calendar. A focus period is credited to the people present when it starts.
+- Responsive desktop, tablet, and mobile layouts. On small screens, Focus, Tasks, and Room become dedicated tabs.
+- Keyboard shortcuts: `Space` to start/pause, `R` to reset, `N` to skip, and `S` to open settings. Shortcuts are disabled while typing in a form.
 
 ## How room updates work
 
-The Go server uses Server-Sent Events (SSE) for live room snapshots and ordinary JSON endpoints for actions. This keeps the server dependency-free and works with standard reverse proxies. Browsers send a lightweight membership heartbeat every 20 seconds; inactive members expire after 65 seconds.
+The Go server uses Server-Sent Events (SSE) for live room snapshots and ordinary JSON endpoints for actions. This keeps the server dependency-free and works with standard reverse proxies. Browsers send a lightweight membership heartbeat every 15 seconds; inactive members expire after 65 seconds. Rejoining with the same browser profile reuses its membership, and the Leave room action removes it immediately rather than leaving an extra guest behind.
 
 The timer is authoritative on the server while a room is active. In solo mode, the timer runs in the browser.
 

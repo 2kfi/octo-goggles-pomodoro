@@ -29,3 +29,54 @@ jobs:
         run: go vet ./...
       - name: Build
         run: go build -trimpath ./cmd/octo-goggles
+
+  binaries:
+    name: Build ${{ matrix.goos }} / ${{ matrix.goarch }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+          - goos: windows
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22.x'
+          cache: true
+      - name: Cross-compile standalone binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [[ "$GOOS" == "windows" ]]; then
+            binary="octo-goggles.exe"
+          else
+            binary="octo-goggles"
+          fi
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/$binary" ./cmd/octo-goggles
+          (cd dist && sha256sum "$binary" > "$binary.sha256")
+      - name: Upload standalone binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: octo-goggles-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

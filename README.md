@@ -32,9 +32,15 @@ On Windows PowerShell:
 
 ```powershell
 $env:PORT = "8080"
-$env:DATA_DIR = ".\data"
+$env:DATA_DIR = ".\\data"
 go run ./cmd/octo-goggles
 ```
+
+## Download a ready-to-run build
+
+Every successful CI run publishes standalone binaries for Linux, Windows, and macOS (amd64 and arm64). Open the repository's **Actions** tab, select the latest successful **Go CI** run, and download the artifact for your operating system and architecture. Each artifact includes a SHA-256 checksum file.
+
+Extract the artifact, then run `octo-goggles` (or `octo-goggles.exe` on Windows). It serves the app at <http://localhost:8080> by default. Set `PORT` or `DATA_DIR` to customize the listen port or data directory.
 
 ## The Octo-Goggles feel
 
@@ -80,9 +86,18 @@ The timer is authoritative on the server while a room is active. In solo mode, t
 
 ## Docker
 
+To run the published multi-architecture image after a version tag is pushed:
+
+```bash
+docker pull ghcr.io/2kfi/octo-goggles-pomodoro:latest
+docker run --rm -p 8080:8080 -v octo-goggles-data:/data ghcr.io/2kfi/octo-goggles-pomodoro:latest
+```
+
+Or build it locally:
+
 ```bash
 docker build -t octo-goggles .
-docker run --rm -p 8080:8080 -v octo-goggles-data:/data octo-googles
+docker run --rm -p 8080:8080 -v octo-goggles-data:/data octo-goggles
 ```
 
 Persist `/data` between container recreations to keep focus history. Put the service behind an HTTPS reverse proxy for public use; browser invite-link clipboard access and other secure-context features require HTTPS on most browsers.

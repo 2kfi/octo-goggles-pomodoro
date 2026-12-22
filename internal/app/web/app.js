@@ -15,7 +15,7 @@
     pomodoro: 25, short: 5, long: 15, every: 4,
     auto_break: true, auto_focus: true,
     face: 'dial', scene: 'sea', sound: true, notifications: false,
-    sound_style: 'soft'
+    sound_style: 'soft', auto_complete_estimates: false
   };
   const QUOTES = [
     'You do not have to do it all. Just the next small thing.',
@@ -150,11 +150,17 @@
     $('#display-name').value = name;
     $('#profile-button').title = 'Edit profile: ' + name;
   }
-  function updateSnapshot(snapshot) {
+  function updateSnapshot(snapshot, options) {
     if (!snapshot || snapshot.pin !== state.roomPin) return;
+    const previous = state.room;
+    const completedFocusRound = previous && previous.running && previous.mode === 'pomodoro' &&
+      Number(snapshot.idx) !== Number(previous.idx) &&
+      Number(snapshot.now || 0) >= Number(previous.end || Number.MAX_SAFE_INTEGER) &&
+      !(options && options.manual);
     state.room = snapshot;
     state.serverOffset = Number(snapshot.now || Date.now()) - Date.now();
     if (snapshot.cfg) state.config = Object.assign({}, snapshot.cfg);
+    if (completedFocusRound) creditActiveTaskRound();
     renderTimer();
     renderRoom();
   }
@@ -262,7 +268,8 @@
       if (estimate > 1) {
         const badge = document.createElement('span');
         badge.className = 'task-tag estimate-tag';
-        badge.textContent = estimate + ' rounds';
+        const completedRounds = Math.min(estimate, Number(task.completedRounds || 0));
+        badge.textContent = completedRounds ? completedRounds + '/' + estimate + ' rounds' : estimate + ' rounds';
         item.append(badge);
       }
       const remove = document.createElement('button');
@@ -286,6 +293,24 @@
     write(KEYS.tasks, state.tasks);
     write(KEYS.activeTask, state.activeTask);
   }
+  function creditActiveTaskRound() {
+    if (!settings.auto_complete_estimates || !state.activeTask) return;
+    const task = state.tasks.find((item) => item.id === state.activeTask && !item.done);
+    if (!task) return;
+    task.completedRounds = Number(task.completedRounds || 0) + 1;
+    if (task.completedRounds >= parseEstimate(task.text)) {
+      task.done = true;
+      state.activeTask = '';
+      toast('Task completed. Nice work!');
+    }
+    saveTasks();
+    renderTasks();
+    if (state.room && state.memberId) {
+      const next = state.tasks.find((item) => item.id === state.activeTask && !item.done);
+      sendMemberUpdate('task', { text: next ? next.text : '' }).catch(showRoomError);
+    }
+  }
+
   function setActiveTask(id) {
     state.activeTask = id || '';
     saveTasks();
@@ -505,6 +530,7 @@
       state.localStats.sessions = Number(state.localStats.sessions || 0) + 1;
       state.localStats.week[today] = Number(state.localStats.week[today] || 0) + cfg.pomodoro;
       write(KEYS.localStats, state.localStats);
+      creditActiveTaskRound();
       toast('Focus complete. Well done!');
     } else {
       toast('Break complete. Ready for another round?');
@@ -613,6 +639,7 @@
     form.elements.scene.value = settings.scene || 'none';
     form.elements.sound.checked = Boolean(settings.sound);
     form.elements.notifications.checked = Boolean(settings.notifications);
+    form.elements.auto_complete_estimates.checked = Boolean(settings.auto_complete_estimates);
     form.elements.sound_style.value = settings.sound_style || 'soft';
     $('#settings-note').textContent = state.room && state.room.host !== state.memberId
       ? 'Only the room host can change shared timer settings. Appearance and audio preferences are personal.'
@@ -647,6 +674,7 @@
       auto_break: config.auto_break, auto_focus: config.auto_focus,
       face: form.elements.face.value, scene: form.elements.scene.value,
       sound: form.elements.sound.checked, notifications: form.elements.notifications.checked,
+      auto_complete_estimates: form.elements.auto_complete_estimates.checked,
       sound_style: form.elements.sound_style.value
     };
     if (nextSettings.notifications && 'Notification' in window && Notification.permission === 'default') {
@@ -710,6 +738,7 @@
     form.elements.scene.value = DEFAULTS.scene;
     form.elements.sound.checked = DEFAULTS.sound;
     form.elements.notifications.checked = DEFAULTS.notifications;
+    form.elements.auto_complete_estimates.checked = DEFAULTS.auto_complete_estimates;
     form.elements.sound_style.value = DEFAULTS.sound_style;
     toast('Defaults restored in this form. Save to apply.');
   }

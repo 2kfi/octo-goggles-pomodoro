@@ -1,6 +1,6 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+/data/
 users.json
 users.json.tmp
+*.log
+/build/
+/dist/

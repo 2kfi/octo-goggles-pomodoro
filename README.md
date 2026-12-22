@@ -1,61 +1,107 @@
-# Pomodoro Focus
+# Octo-Goggles 🐙
 
-A shared Pomodoro study room with a personal task list, room chat, live “working now” tasks, focus streaks, stats, and eight timer faces. The interface now uses a warmer, more restrained visual system informed by the supplied public-site design audit.
+**A tiny focus room for curious minds.** Octo-Goggles is a Pomodoro timer with a soft underwater-inspired interface, a task list, shared study rooms, live room chat, and personal focus streaks.
+
+The application is now a Go-native server with its UI embedded into the binary. It uses the Go standard library only: no Python runtime, frontend build step, or third-party Go modules are required.
 
 ## Run locally
 
-Python 3.10+ is recommended.
+Requirements: Go 1.22 or newer.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate       # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000
+go run ./cmd/octo-goggles
 ```
 
-Open <http://127.0.0.1:8000>. Use the **Copy invite link** action in the Room panel to invite other people to the same room. For a public deployment, put the app behind HTTPS; browser notifications and clipboard access require a secure context in most browsers.
+Open <http://localhost:8080>.
 
-## Included
+To build and run a standalone binary:
 
-- Shared Pomodoro, short-break, and long-break timer, controlled by the room host.
-- Room membership, chat, member avatars, active streak indicators, and the current task each person has shared.
-- Local task planning (`#project` and `x2` estimates) with only the top “Up now” task shared; optional estimate-based completion and a completed-task area.
-- Profile display-name editing.
-- Personal focus history, daily/weekly totals, longest streak, and monthly streak calendar.
-- Eight clock styles: Dial, Flip clock, Minimal, Kitchen timer, Digital, Hourglass, Rings, and Nixie.
-- Ambient scenes, dark/light/automatic themes, monochrome inline SVG controls, sound options, optional desktop notifications, keyboard shortcuts, quotes, and break ideas.
+```bash
+go build -trimpath -o octo-goggles ./cmd/octo-goggles
+./octo-goggles
+```
 
-## Visual design refresh
+Configuration is intentionally small:
 
-The latest refresh applies the design audit's broad design language to this app without copying or embedding the reference site's source CSS or JavaScript:
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8080` | HTTP listen port |
+| `DATA_DIR` | `./data` | Directory for persistent user focus history |
 
-- Warm ivory/brown neutral surfaces in light mode, with a matching deep-brown dark palette.
-- Restrained tomato-red focus accent, green short-break accent, and blue long-break accent.
-- A clearer timer hierarchy, a softer circular dial, compact mode tabs, and consistent glass/surface treatments.
-- Display and UI font stacks based on the audit's Bricolage Grotesque and Geist families, with local system fallbacks.
-- No remote font stylesheet dependency; the app remains usable without contacting a third-party font service. The audit contained font references, not font binaries, so those font files are not bundled in this build.
+On Windows PowerShell:
 
-The existing timer state, room synchronization, tasks, stats, clock faces, and settings behavior are preserved.
+```powershell
+$env:PORT = "8080"
+$env:DATA_DIR = ".\data"
+go run ./cmd/octo-goggles
+```
 
-## How streaks work
+## The Octo-Goggles feel
 
-A streak day is earned by completing one full focus period. The server uses the **Asia/Amman** calendar day. For a shared Pomodoro, only users who were connected when that focus period started are credited; a person joining halfway through will not receive completion credit for that period.
+- A custom octopus-in-goggles mascot and matching app mark.
+- Warm paper surfaces, deep ocean ink, sea-glass teal, soft coral, and a little sea-glass green.
+- A clear, animated timer ring with a mascot at its centre.
+- Responsive three-column workspace that becomes a stacked mobile layout.
+- Small details that stay out of the way: quiet borders, soft surfaces, compact controls, and reduced-motion support.
+
+No remote fonts, icon kits, CSS frameworks, analytics, or external image requests are used. The interface and SVG artwork are served from the Go binary.
+
+## Features
+
+- Focus, short-break, and long-break timer with configurable durations and automatic transitions.
+- Personal task list stored in browser storage; a selected task is shared with the study room.
+- Create a six-digit room or join one with an invite code/link.
+- Shared timer controls for the room host, with host handoff when a member times out.
+- Live room presence and chat, plus a five-second per-member chat cooldown.
+- Personal focus streaks, longest streak, daily minutes, and session counts. A focus period is credited to the people present when it starts.
+- Keyboard shortcuts: `Space` to start/pause, `R` to reset, and `N` to skip. Shortcuts are disabled while typing in a form.
+
+## How room updates work
+
+The Go server uses Server-Sent Events (SSE) for live room snapshots and ordinary JSON endpoints for actions. This keeps the server dependency-free and works with standard reverse proxies. Browsers send a lightweight membership heartbeat every 20 seconds; inactive members expire after 65 seconds.
+
+The timer is authoritative on the server while a room is active. In solo mode, the timer runs in the browser.
+
+## API overview
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/healthz` | Health check |
+| `POST` | `/api/rooms` | Create a room |
+| `POST` | `/api/rooms/{pin}/join` | Join a room |
+| `GET` | `/api/rooms/{pin}` | Read the current room state |
+| `GET` | `/api/rooms/{pin}/events` | Subscribe to room updates (SSE) |
+| `POST` | `/api/rooms/{pin}/timer` | Host timer actions |
+| `POST` | `/api/rooms/{pin}/chat` | Send a room message |
+| `POST` | `/api/rooms/{pin}/members/{memberID}/task` | Update a member's shared task |
+| `POST` | `/api/rooms/{pin}/members/{memberID}/name` | Update a display name |
+| `POST` | `/api/rooms/{pin}/members/{memberID}/heartbeat` | Keep room membership alive |
+| `GET` | `/api/me/{uid}` | Read personal focus statistics |
+
+## Docker
+
+```bash
+docker build -t octo-goggles .
+docker run --rm -p 8080:8080 -v octo-goggles-data:/data octo-googles
+```
+
+Persist `/data` between container recreations to keep focus history. Put the service behind an HTTPS reverse proxy for public use; browser invite-link clipboard access and other secure-context features require HTTPS on most browsers.
 
 ## Data and deployment notes
 
-- `users.json` is created at runtime and stores display names and aggregate daily focus history. It is excluded from version control.
-- Task lists, personal settings, clock selection, and the browser-generated profile ID are stored in that browser’s local storage. Clearing browser storage creates a new profile ID, so the old server-side stats will no longer be associated with that browser.
-- Rooms and their live timer/chat state are in memory. Restarting the server resets active rooms, so this is a lightweight study-room app rather than a durable meeting service.
-- The browser-generated profile ID is a convenience identifier, **not account authentication**. A hashed avatar seed is broadcast instead of the raw ID. Anyone with a room link can join. Do not treat room contents as private or use this prototype to store sensitive information.
-- For deployment beyond a private test, use HTTPS, a persistent database, authenticated accounts, rate limits, and a process/room coordination layer suitable for multiple workers.
+- `users.json` is written atomically under `DATA_DIR` and stores display names plus aggregate daily focus history.
+- Tasks and the browser profile ID live in local storage. Clearing browser storage creates a new profile ID, so previous focus history will no longer be associated with that browser.
+- Active rooms, presence, and chat are in memory. Restarting the server clears active rooms; this is a lightweight study-room service, not a durable meeting platform.
+- The browser-generated profile ID is a convenience identifier, **not account authentication**. Anyone with a room code can join. Do not put sensitive information in room chat or tasks.
+- For a larger public deployment, add authenticated accounts, durable room storage, per-IP request limits, and shared coordination before running multiple server replicas.
 
-## Project layout
+## Development
 
-```text
-main.py             FastAPI + WebSocket server
-requirements.txt    Python dependencies
-static/index.html   App interface
-static/style.css    Responsive visual styling
-static/app.js       Timer, panels, tasks, stats, audio, and scenes
-static/favicon.svg  Custom app icon
+```bash
+gofmt -w ./cmd ./internal
+go test -race ./...
+go vet ./...
+go build ./cmd/octo-goggles
 ```
+
+The tests cover the focus cycle, timer transitions, streak accounting, room creation/joining, and host authorization.

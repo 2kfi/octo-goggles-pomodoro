@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="body" x1="57" y1="38" x2="184" y2="207" gradientUnits="userSpaceOnUse"><stop stop-color="#73D4C3"/><stop offset="1" stop-color="#299E91"/></linearGradient>
+    <linearGradient id="glass" x1="68" y1="73" x2="171" y2="125" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF7D9"/><stop offset="1" stop-color="#DBF2E9"/></linearGradient>
+  </defs>
+  <path d="M83 151c-24 12-34 37-25 47 8 10 28 1 36-17m-8-37c-23 7-49 25-44 39 4 13 26 8 43-8m75-24c22 12 31 37 22 47-8 10-27 1-35-17m9-30c24 7 49 25 44 39-4-13-26 8-43-8m-47-36c-19 18-21 47-8 52 12 5 22-13 24-35m-16-15c-28 18-35 47-23 55 11 7 28-9 37-30" fill="none" stroke="#278E83" stroke-width="13" stroke-linecap="round"/>
+  <path d="M120 31c-40 0-68 30-68 70 0 37 26 63 68 63s68-26 68-63c0-40-28-70-68-70Z" fill="url(#body)" stroke="#237E77" stroke-width="5"/>
+  <path d="M61 90c17-16 38-24 59-24s42 8 59 24" stroke="#237E77" stroke-width="8" stroke-linecap="round"/>
+  <path d="M54 92h14m104 0h14" stroke="#FF876F" stroke-width="9" stroke-linecap="round"/>
+  <rect x="69" y="75" width="50" height="43" rx="17" fill="url(#glass)" stroke="#173B45" stroke-width="7"/>
+  <rect x="121" y="75" width="50" height="43" rx="17" fill="url(#glass)" stroke="#173B45" stroke-width="7"/>
+  <path d="M119 94h3" stroke="#173B45" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="94" cy="96" r="5" fill="#173B45"/><circle cx="146" cy="96" r="5" fill="#173B45"/>
+  <path d="M106 131c8 8 20 8 28 0" stroke="#173B45" stroke-width="5" stroke-linecap="round"/>
+  <path d="M46 153c-4-7-2-14 3-18m145 18c4-7 2-14-3-18" stroke="#F4C76C" stroke-width="7" stroke-linecap="round"/>
+  <path d="M54 54 43 44m143 10 11-10" stroke="#FF876F" stroke-width="7" stroke-linecap="round"/>
+</svg>

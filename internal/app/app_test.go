@@ -144,3 +144,69 @@ func TestTimerConfigValidation(t *testing.T) {
 		t.Fatal("expected invalid duration to be rejected")
 	}
 }
+
+func TestRepeatedJoinReusesMembershipForSameProfile(t *testing.T) {
+	application, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Handler())
+	defer server.Close()
+
+	created := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms", map[string]any{})
+	pin := created["pin"].(string)
+	payload := map[string]any{"uid": "stable-browser-profile", "name": "Same Person"}
+	first := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", payload)
+	second := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", payload)
+
+	if first["member_id"] != second["member_id"] {
+		t.Fatalf("repeated join created a second membership: %v != %v", first["member_id"], second["member_id"])
+	}
+	state, ok := second["state"].(map[string]any)
+	if !ok {
+		t.Fatalf("join response has no room state: %#v", second)
+	}
+	members, ok := state["members"].([]any)
+	if !ok || len(members) != 1 {
+		t.Fatalf("room has %d members after repeated join, want exactly one", len(members))
+	}
+}
+
+func TestLeaveRoomRemovesMemberAndTransfersHost(t *testing.T) {
+	application, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer application.Close()
+	server := httptest.NewServer(application.Handler())
+	defer server.Close()
+
+	created := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms", map[string]any{})
+	pin := created["pin"].(string)
+	first := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", map[string]any{"uid": "first-profile", "name": "First"})
+	second := performJSON(t, server.Client(), http.MethodPost, server.URL+"/api/rooms/"+pin+"/join", map[string]any{"uid": "second-profile", "name": "Second"})
+	firstID := first["member_id"].(string)
+	secondID := second["member_id"].(string)
+
+	request, err := http.NewRequest(http.MethodPost, server.URL+"/api/rooms/"+pin+"/members/"+firstID+"/leave", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("leave status = %d, want 200", response.StatusCode)
+	}
+	state := performJSON(t, server.Client(), http.MethodGet, server.URL+"/api/rooms/"+pin, map[string]any{})
+	members := state["members"].([]any)
+	if len(members) != 1 {
+		t.Fatalf("room has %d members after leave, want 1", len(members))
+	}
+	if state["host"] != secondID {
+		t.Fatalf("host after original host leaves = %v, want %v", state["host"], secondID)
+	}
+}
